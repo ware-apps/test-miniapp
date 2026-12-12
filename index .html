@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Тестовый Mini App</title>
+<!-- Обязательный скрипт Telegram: даёт объект window.Telegram.WebApp -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    /* Telegram сам подставляет эти переменные под тему пользователя */
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #1c1c1e);
+    --hint: var(--tg-theme-hint-color, #8e8e93);
+    --link: var(--tg-theme-link-color, #2481cc);
+    --btn: var(--tg-theme-button-color, #2481cc);
+    --btn-text: var(--tg-theme-button-text-color, #ffffff);
+    --card: var(--tg-theme-secondary-bg-color, #f2f2f7);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px;
+    font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+  }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .hint { color: var(--hint); font-size: 14px; }
+  .card { background: var(--card); border-radius: 14px; padding: 14px; margin-top: 12px; }
+  .card h2 { font-size: 15px; margin: 0 0 10px; }
+  .user { display: flex; align-items: center; gap: 12px; }
+  .avatar {
+    width: 48px; height: 48px; border-radius: 50%; object-fit: cover;
+    background: var(--btn); color: var(--btn-text);
+    display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700;
+  }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .count { flex: 1; text-align: center; font-size: 34px; font-weight: 700; }
+  button {
+    border: 0; border-radius: 10px; padding: 12px 16px; font-size: 16px; font-weight: 600;
+    background: var(--btn); color: var(--btn-text); cursor: pointer;
+  }
+  button:active { opacity: .7; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  pre { font-size: 12px; white-space: pre-wrap; word-break: break-all; margin: 0; }
+  a { color: var(--link); }
+</style>
+</head>
+<body>
+  <h1>👋 Тестовый Mini App</h1>
+  <div class="hint" id="env">Загрузка…</div>
+
+  <div class="card">
+    <h2>Кто открыл</h2>
+    <div class="user">
+      <div class="avatar" id="avatar">?</div>
+      <div>
+        <div id="name"><b>Гость</b></div>
+        <div class="hint" id="username"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Счётчик (нижняя кнопка Telegram покажет значение)</h2>
+    <div class="row">
+      <button id="minus">−</button>
+      <div class="count" id="count">0</div>
+      <button id="plus">+</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Возможности Telegram</h2>
+    <div class="grid">
+      <button id="popup">Попап</button>
+      <button id="haptic">Вибрация</button>
+      <button id="expand">Развернуть</button>
+      <button id="close">Закрыть</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Данные окружения</h2>
+    <pre id="info"></pre>
+  </div>
+
+<script>
+  const tg = window.Telegram && window.Telegram.WebApp;
+  const inTelegram = !!(tg && tg.platform && tg.platform !== 'unknown');
+  const $ = (id) => document.getElementById(id);
+
+  // --- Окружение ---
+  if (inTelegram) {
+    tg.ready();     // сообщаем Telegram, что страница загрузилась
+    tg.expand();    // открываем на всю высоту
+    $('env').textContent = 'Открыто внутри Telegram ✅ (' + tg.platform + ', ' + tg.colorScheme + ' тема)';
+  } else {
+    $('env').textContent = 'Открыто в обычном браузере — функции Telegram недоступны';
+  }
+
+  // --- Пользователь ---
+  const user = inTelegram && tg.initDataUnsafe && tg.initDataUnsafe.user;
+  if (user) {
+    const full = [user.first_name, user.last_name].filter(Boolean).join(' ');
+    $('name').innerHTML = '';
+    const b = document.createElement('b');
+    b.textContent = full;
+    $('name').appendChild(b);
+    $('username').textContent = user.username ? '@' + user.username : 'id ' + user.id;
+    if (user.photo_url) {
+      const img = document.createElement('img');
+      img.src = user.photo_url; img.className = 'avatar'; img.alt = '';
+      $('avatar').replaceWith(img);
+    } else {
+      $('avatar').textContent = (user.first_name || '?')[0];
+    }
+  }
+
+  // --- Счётчик + MainButton ---
+  let count = 0;
+  function haptic(style) { if (inTelegram) tg.HapticFeedback.impactOccurred(style || 'light'); }
+  function render() {
+    $('count').textContent = count;
+    if (inTelegram) {
+      tg.MainButton.setText('Отправить боту: ' + count);
+      tg.MainButton.show();
+    }
+  }
+  $('plus').onclick = () => { count++; haptic(); render(); };
+  $('minus').onclick = () => { count--; haptic(); render(); };
+
+  if (inTelegram) {
+    tg.MainButton.onClick(() => {
+      tg.HapticFeedback.notificationOccurred('success');
+      // Для реальной отправки боту используйте tg.sendData(JSON.stringify({ count })) —
+      // она работает, только если приложение открыто кнопкой клавиатуры бота (KeyboardButton).
+      tg.showAlert('Значение счётчика: ' + count);
+    });
+  }
+
+  // --- Кнопки возможностей ---
+  $('popup').onclick = () => {
+    if (!inTelegram) return;
+    tg.showPopup({
+      title: 'Привет!',
+      message: 'Это нативный попап Telegram.',
+      buttons: [{ id: 'ok', type: 'default', text: 'Круто' }, { type: 'cancel' }]
+    }, (id) => { if (id === 'ok') tg.HapticFeedback.notificationOccurred('success'); });
+  };
+  $('haptic').onclick = () => { if (inTelegram) tg.HapticFeedback.notificationOccurred('success'); };
+  $('expand').onclick = () => { if (inTelegram) tg.expand(); };
+  $('close').onclick = () => { if (inTelegram) tg.close(); };
+
+  // --- Отладочная информация ---
+  function info() {
+    $('info').textContent = inTelegram ? JSON.stringify({
+      version: tg.version,
+      platform: tg.platform,
+      colorScheme: tg.colorScheme,
+      viewportHeight: Math.round(tg.viewportHeight),
+      start_param: tg.initDataUnsafe.start_param || null,
+      chat_type: tg.initDataUnsafe.chat_type || null
+    }, null, 2) : 'userAgent: ' + navigator.userAgent;
+  }
+  if (inTelegram) tg.onEvent('themeChanged', info);
+  info();
+  render();
+</script>
+</body>
+</html>
